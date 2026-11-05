@@ -1,0 +1,14 @@
+# Generation 0 seeded with false facts (init_false_frac of the sample drawn uniformly from H).
+# Universe matches default.yaml and sweep.yaml.
+name: seeded
+n_true: 2000
+n_false: 20000      # rho = 0.1
+zipf_s: 1.1
+generations: 30
+seeds: 5
+top_k: 20
+rules: [empirical, good_turing]
+filters: [none]
+lambdas: [0.0, 0.3]
+ns: [800]
+init_false_frac: [0.02, 0.05, 0.1]

@@ -7,9 +7,10 @@ Status: **draft, pending revision after proposal feedback (2026-10-31).** Items 
 - Finite universe U of factoids.
 - Truth set L* ⊆ U, hallucination set H = U \ L*, with |L*| ≤ ρ|H|.
 - Long-tailed source p on L* (Zipf with exponent s).
-- Generation 0 trains on n i.i.d. draws from p.
+- Generation 0 trains on n i.i.d. draws from p. Option init_false_frac (default 0): that fraction of the generation-0 sample is replaced by draws uniform on H. Fresh data in later generations is always from p.
 - Generation t+1 trains on n draws, of which a fraction λ ∈ [0,1] are fresh draws from p and the rest are draws from q_t.
 - Optional filter F applied to the sample before training (TODO: define; candidates are "drop singletons" and "drop items absent from an oracle subset").
+- Convention: N_1 and m_t = N_1 / n are computed on the raw sample X_t, before F. F only changes p̂_t (and S_t). So good_turing still puts mass N_1 / n on U \ S_t after filtering.
 
 ## Generator rules
 
@@ -27,7 +28,8 @@ TODO. The proposal wrote breadth as q(S̄) = p(S̄) with p the true source. From
 
 - h_t = q_t(H): hallucination mass.
 - c_t = |supp(q_t) ∩ L*| / |L*|: coverage of truths.
-- m_t = N_1 / n: monofact rate (missing-mass estimate).
+- m_t = N_1 / n: monofact rate (missing-mass estimate), on the raw sample.
+- false_mass_ge2: share of the raw sample on false facts with count ≥ 2 (Σ counts of such facts / n).
 - miscalibration: TV(q_t restricted to bins, true bin mass) per Miao & Kearns.
 
 All exact; the simulator knows L*.

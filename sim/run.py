@@ -25,15 +25,18 @@ def main() -> None:
     out = Path("results") / cfg["name"]
     out.mkdir(parents=True, exist_ok=True)
 
-    grid = itertools.product(cfg["rules"], cfg["lambdas"], cfg["ns"], cfg["filters"])
-    for rule, lam, n, filt in grid:
-        path = out / f"{rule}_lam{lam}_n{n}_{filt}.csv"
+    iffs = cfg.get("init_false_frac", 0.0)
+    iffs = iffs if isinstance(iffs, list) else [iffs]
+    grid = itertools.product(cfg["rules"], cfg["lambdas"], cfg["ns"], cfg["filters"], iffs)
+    for rule, lam, n, filt, iff in grid:
+        suffix = f"_iff{iff}" if iff > 0 else ""
+        path = out / f"{rule}_lam{lam}_n{n}_{filt}{suffix}.csv"
         with path.open("w", newline="") as f:
             writer = None
             for seed in range(cfg["seeds"]):
                 rng = np.random.default_rng(seed)
                 U = Universe(cfg["n_true"], cfg["n_false"], cfg["zipf_s"], rng)
-                rows = run(U, n, lam, rule, cfg["generations"], filt, cfg.get("rule_kwargs", {}).get(rule), cfg.get("top_k", 20))
+                rows = run(U, n, lam, rule, cfg["generations"], filt, cfg.get("rule_kwargs", {}).get(rule), cfg.get("top_k", 20), iff)
                 for r in rows:
                     r = {"seed": seed, **r}
                     if writer is None:

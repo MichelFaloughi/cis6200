@@ -44,9 +44,12 @@ def rule_empirical(counts: np.ndarray, n: int, **_) -> np.ndarray:
     return counts / n
 
 
-def rule_good_turing(counts: np.ndarray, n: int, **_) -> np.ndarray:
-    n1 = int((counts == 1).sum())
-    m = n1 / n
+def rule_good_turing(counts: np.ndarray, n: int, n1: int | None = None, n_raw: int | None = None, **_) -> np.ndarray:
+    # n1 and n_raw come from the raw sample, before any filter (shared/model.md).
+    # counts may be filtered; p_hat = counts / n uses the filtered total.
+    if n1 is None:
+        n1, n_raw = int((counts == 1).sum()), n
+    m = n1 / n_raw
     unseen = counts == 0
     q = (1.0 - m) * counts / n
     k = int(unseen.sum())
@@ -91,7 +94,9 @@ FILTERS = {
 # Metrics
 # ---------------------------------------------------------------------------
 
-def metrics(q: np.ndarray, counts: np.ndarray, n: int, U: Universe, top_k: int = 20) -> dict:
+def metrics(q: np.ndarray, counts: np.ndarray, n: int, U: Universe, top_k: int = 20, raw: np.ndarray | None = None) -> dict:
+    # counts: training sample after the filter; raw: sample before the filter (defaults to counts)
+    raw = counts if raw is None else raw
     support = q > 0
     # top-k items of q by mass, restricted to the support so zero-mass items never count
     k = min(top_k, int(support.sum()))
@@ -101,12 +106,13 @@ def metrics(q: np.ndarray, counts: np.ndarray, n: int, U: Universe, top_k: int =
     return {
         "h": float(q[~U.is_true].sum()),
         "c": float((support & U.is_true).sum() / U.n_true),
-        "m": float((counts == 1).sum() / n),
+        "m": float((raw == 1).sum() / n),
         "support_size": int(support.sum()),
         "n_false_in_sample": int(counts[~U.is_true].sum()),
         "false_top_k": float((~U.is_true[top]).mean()) if k > 0 else float("nan"),
         "entropy": entropy,
         "eff_support": float(np.exp(entropy)),
+        "false_mass_ge2": float(raw[~U.is_true & (raw >= 2)].sum() / n),
     }
 
 
@@ -123,25 +129,34 @@ def run(
     filt: str = "none",
     rule_kwargs: dict | None = None,
     top_k: int = 20,
+    init_false_frac: float = 0.0,
 ) -> list[dict]:
     rng = U.rng
     rule_fn = RULES[rule]
     filt_fn = FILTERS[filt]
     rule_kwargs = rule_kwargs or {}
 
-    # generation 0: n draws from p
-    counts = np.bincount(rng.choice(U.size, size=n, p=U.p), minlength=U.size)
-    counts = filt_fn(counts)
-    q = rule_fn(counts, counts.sum(), **rule_kwargs)
-    rows = [{"t": 0, **metrics(q, counts, n, U, top_k)}]
+    def train(raw: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        # N1 is taken from the raw sample; the filter only changes p_hat
+        counts = filt_fn(raw)
+        n1 = int((raw == 1).sum())
+        return counts, rule_fn(counts, counts.sum(), n1=n1, n_raw=n, **rule_kwargs)
+
+    # generation 0: n draws from p, with a fraction init_false_frac replaced by uniform draws from H
+    n_false0 = int(round(init_false_frac * n))
+    draws = rng.choice(U.size, size=n - n_false0, p=U.p)
+    if n_false0 > 0:
+        draws = np.concatenate([draws, rng.integers(U.n_true, U.size, size=n_false0)])
+    raw = np.bincount(draws, minlength=U.size)
+    counts, q = train(raw)
+    rows = [{"t": 0, **metrics(q, counts, n, U, top_k, raw)}]
 
     for t in range(1, generations + 1):
         n_fresh = rng.binomial(n, lam)
         fresh = rng.choice(U.size, size=n_fresh, p=U.p)
         synth = rng.choice(U.size, size=n - n_fresh, p=q)
-        counts = np.bincount(np.concatenate([fresh, synth]), minlength=U.size)
-        counts = filt_fn(counts)
-        q = rule_fn(counts, counts.sum(), **rule_kwargs)
-        rows.append({"t": t, **metrics(q, counts, n, U, top_k)})
+        raw = np.bincount(np.concatenate([fresh, synth]), minlength=U.size)
+        counts, q = train(raw)
+        rows.append({"t": t, **metrics(q, counts, n, U, top_k, raw)})
 
     return rows
