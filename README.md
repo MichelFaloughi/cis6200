@@ -31,7 +31,7 @@ python sim/plots.py results/default
 
 - [ ] Model definition revised per proposal feedback (breadth w.r.t. q_t, mixed true/false sample, no singleton assumption)
 - [ ] W1 one-generation recursion for E[h_{t+1} | X_t]
-- [ ] W2 simulator: trajectories of (h_t, c_t, m_t) per rule
+- [x] W2 simulator: trajectories of (h_t, c_t, m_t) per rule
 - [ ] W2 phase diagram over (λ, n)
 - [x] W3 bigram loop
 - [x] W3 GPT loop (3 generations, midterm)

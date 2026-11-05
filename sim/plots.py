@@ -51,8 +51,41 @@ def trajectories(df: pd.DataFrame, out: Path) -> None:
     fig.savefig(out / "trajectories.png", dpi=150)
 
 
-def phase_diagram(df: pd.DataFrame, out: Path, rule: str = "good_turing") -> None:
-    sub = df[(df.rule == rule) & (df.filt == "none")]
+def false_top_k(df: pd.DataFrame, out: Path) -> None:
+    sub = df[(df.lam == 0.0) & (df.filt == "none")]
+    n0 = sub.n.min()
+    sub = sub[sub.n == n0]
+    fig, ax = plt.subplots(figsize=(5, 3.5))
+    for rule, g in sub.groupby("rule"):
+        agg = g.groupby("t")["false_top_k"].agg(["mean", "std"])
+        ax.plot(agg.index, agg["mean"], label=rule)
+        ax.fill_between(agg.index, agg["mean"] - agg["std"], agg["mean"] + agg["std"], alpha=0.2)
+    ax.set_xlabel("generation t")
+    ax.set_ylabel("fraction of top-k items that are false")
+    ax.set_title(f"false_top_k, λ=0, n={n0}, no filter")
+    ax.legend()
+    fig.tight_layout()
+    fig.savefig(out / "false_top_k.png", dpi=150)
+
+
+def h_vs_c(df: pd.DataFrame, out: Path) -> None:
+    sub = df[df.lam == 0.0]
+    n0 = sub.n.min()
+    sub = sub[sub.n == n0]
+    fig, ax = plt.subplots(figsize=(5, 4))
+    for (rule, filt), g in sub.groupby(["rule", "filt"]):
+        agg = g.groupby("t")[["c", "h"]].mean()
+        ax.plot(agg["c"], agg["h"], marker="o", ms=3, ls="-" if filt == "none" else "--", label=f"{rule}, {filt}")
+    ax.set_xlabel("coverage c_t")
+    ax.set_ylabel("hallucination mass h_t")
+    ax.set_title(f"h vs c per generation, λ=0, n={n0}")
+    ax.legend(fontsize=8)
+    fig.tight_layout()
+    fig.savefig(out / "h_vs_c.png", dpi=150)
+
+
+def phase_diagram(df: pd.DataFrame, out: Path, rule: str = "good_turing", filt: str = "none") -> None:
+    sub = df[(df.rule == rule) & (df.filt == filt)]
     last = sub[sub.t == sub.t.max()]
     piv = last.groupby(["lam", "n"])["h"].mean().unstack("n")
     fig, ax = plt.subplots(figsize=(5, 4))
@@ -61,10 +94,11 @@ def phase_diagram(df: pd.DataFrame, out: Path, rule: str = "good_turing") -> Non
     ax.set_yticks(range(len(piv.index)), piv.index)
     ax.set_xlabel("n")
     ax.set_ylabel("λ (fresh fraction)")
-    ax.set_title(f"terminal h, rule={rule}")
+    ax.set_title(f"terminal h, rule={rule}" + ("" if filt == "none" else f", filter={filt}"))
     fig.colorbar(im, ax=ax)
     fig.tight_layout()
-    fig.savefig(out / f"phase_{rule}.png", dpi=150)
+    suffix = "" if filt == "none" else f"_{filt}"
+    fig.savefig(out / f"phase_{rule}{suffix}.png", dpi=150)
 
 
 if __name__ == "__main__":
@@ -72,4 +106,8 @@ if __name__ == "__main__":
     df = load(results)
     trajectories(df, results)
     phase_diagram(df, results)
+    false_top_k(df, results)
+    h_vs_c(df, results)
+    if "drop_singletons" in set(df.filt):
+        phase_diagram(df, results, filt="drop_singletons")
     print("wrote figures to", results)

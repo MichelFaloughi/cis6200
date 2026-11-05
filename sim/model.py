@@ -91,14 +91,22 @@ FILTERS = {
 # Metrics
 # ---------------------------------------------------------------------------
 
-def metrics(q: np.ndarray, counts: np.ndarray, n: int, U: Universe) -> dict:
+def metrics(q: np.ndarray, counts: np.ndarray, n: int, U: Universe, top_k: int = 20) -> dict:
     support = q > 0
+    # top-k items of q by mass, restricted to the support so zero-mass items never count
+    k = min(top_k, int(support.sum()))
+    top = np.argsort(-q, kind="stable")[:k]
+    qs = q[support]
+    entropy = float(-(qs * np.log(qs)).sum())
     return {
         "h": float(q[~U.is_true].sum()),
         "c": float((support & U.is_true).sum() / U.n_true),
         "m": float((counts == 1).sum() / n),
         "support_size": int(support.sum()),
         "n_false_in_sample": int(counts[~U.is_true].sum()),
+        "false_top_k": float((~U.is_true[top]).mean()) if k > 0 else float("nan"),
+        "entropy": entropy,
+        "eff_support": float(np.exp(entropy)),
     }
 
 
@@ -114,6 +122,7 @@ def run(
     generations: int,
     filt: str = "none",
     rule_kwargs: dict | None = None,
+    top_k: int = 20,
 ) -> list[dict]:
     rng = U.rng
     rule_fn = RULES[rule]
@@ -124,7 +133,7 @@ def run(
     counts = np.bincount(rng.choice(U.size, size=n, p=U.p), minlength=U.size)
     counts = filt_fn(counts)
     q = rule_fn(counts, counts.sum(), **rule_kwargs)
-    rows = [{"t": 0, **metrics(q, counts, n, U)}]
+    rows = [{"t": 0, **metrics(q, counts, n, U, top_k)}]
 
     for t in range(1, generations + 1):
         n_fresh = rng.binomial(n, lam)
@@ -133,6 +142,6 @@ def run(
         counts = np.bincount(np.concatenate([fresh, synth]), minlength=U.size)
         counts = filt_fn(counts)
         q = rule_fn(counts, counts.sum(), **rule_kwargs)
-        rows.append({"t": t, **metrics(q, counts, n, U)})
+        rows.append({"t": t, **metrics(q, counts, n, U, top_k)})
 
     return rows

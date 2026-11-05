@@ -33,7 +33,7 @@ def main() -> None:
             for seed in range(cfg["seeds"]):
                 rng = np.random.default_rng(seed)
                 U = Universe(cfg["n_true"], cfg["n_false"], cfg["zipf_s"], rng)
-                rows = run(U, n, lam, rule, cfg["generations"], filt, cfg.get("rule_kwargs", {}).get(rule))
+                rows = run(U, n, lam, rule, cfg["generations"], filt, cfg.get("rule_kwargs", {}).get(rule), cfg.get("top_k", 20))
                 for r in rows:
                     r = {"seed": seed, **r}
                     if writer is None:

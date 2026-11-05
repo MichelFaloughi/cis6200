@@ -1,0 +1,14 @@
+# Check-in sweep. Universe matches default.yaml.
+# Plateau check (good_turing, lambda in {0, 0.3, 0.7}, n in {200, 3200}, 60 generations):
+# mean h changes by < 0.02 between t=20 and t=60, so 30 generations is enough.
+name: sweep
+n_true: 2000
+n_false: 20000      # rho = 0.1
+zipf_s: 1.1
+generations: 30
+seeds: 5
+top_k: 20
+rules: [good_turing, empirical]
+filters: [none, drop_singletons]
+lambdas: [0.0, 0.1, 0.2, 0.3, 0.5, 0.7, 0.9]
+ns: [200, 400, 800, 1600, 3200]

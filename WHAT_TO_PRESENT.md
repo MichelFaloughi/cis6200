@@ -4,7 +4,7 @@ Target: Thursday 2026-11-05 check-in. Keep this short; move stale items to the b
 
 ## The one-slide story
 
-Breadth is the switch. With breadth (Good-Turing rule), hallucination mass h_t compounds toward 1−ρ. Without breadth (empirical rule), h_t ≡ 0 but coverage of rare truths drifts to zero (Wright-Fisher). Fresh data λ slows the first but does not stop it at the fractions tried so far.
+Breadth is the switch. With breadth (Good-Turing rule), hallucination mass h_t compounds toward 1−ρ. Without breadth (empirical rule), h_t ≡ 0 but coverage of rare truths drifts to zero (Wright-Fisher). Fresh data λ slows the first but does not stop it: in the sweep (n from 200 to 3200, 30 generations, 5 seeds), terminal h under Good-Turing never drops below 0.1 for any λ up to 0.9. At λ=0.5 it is 0.43 to 0.70, and at λ=0.9 it is still 0.14 (n=3200) to 0.42 (n=200).
 
 ## Evidence so far
 
