@@ -37,12 +37,12 @@ plt.rcParams.update({
 })
 
 # terminal generation used for regime labels; regime thresholds are documented in shared/model.md
-COLLAPSE_RATIO, H_FALSE, H_COMPOUND = 0.5, 0.01, 0.1
+COLLAPSE_RATIO, H_FALSE, H_HIGH = 0.5, 0.01, 0.1
 REGIMES = {  # name -> legend text
-    "stable": (S3, "stable: h < 0.1, keeps its facts"),
+    "stable": (S3, "stable: h < 0.1, keeps at least half its true facts"),
     "hallucinating": (S2, "hallucinating: h ≥ 0.1"),
-    "silent collapse": (S1, "silent collapse: h ≈ 0, forgets facts"),
-    "collapse onto false facts": (S5, "collapse onto false facts"),
+    "silent collapse": (S1, "silent collapse: h < 0.01, loses over half its true facts"),
+    "collapse that keeps false facts": (S5, "collapse that keeps false facts: 0.01 ≤ h < 0.1"),
 }
 
 
@@ -82,10 +82,10 @@ def pick(df, **kw):
 def regime(g: pd.DataFrame) -> str:
     first = g[g.t == 0].mean(numeric_only=True)
     last = g[g.t == g.t.max()].mean(numeric_only=True)
-    if last.eff_support_sample < COLLAPSE_RATIO * first.eff_support_sample:
-        return "collapse onto false facts" if last.h >= H_FALSE else "silent collapse"
-    if last.h >= H_COMPOUND:
+    if last.h >= H_HIGH:
         return "hallucinating"
+    if last.c < COLLAPSE_RATIO * first.c:  # lost over half of the true facts in its data
+        return "collapse that keeps false facts" if last.h >= H_FALSE else "silent collapse"
     return "stable"
 
 
@@ -115,7 +115,7 @@ def fig_regimes_time(sw: pd.DataFrame) -> None:
     ax[0].set_title("hallucination", loc="left")
     ax[1].set_title("coverage of true facts", loc="left")
     title(fig, "Simulator, no fresh data: every learner loses true facts; breadth adds compounding falsehood,\n"
-               "and a learner without breadth keeps whatever falsehood it started with")
+               "and a learner without breadth keeps, on average, whatever falsehood it started with")
     fig.tight_layout()
     save(fig, "poster_sim_regimes_time.png")
 
@@ -127,7 +127,7 @@ def fig_regimes_time(sw: pd.DataFrame) -> None:
 def fig_phase(sw: pd.DataFrame, acc: pd.DataFrame) -> None:
     panels = [
         ("Good-Turing, no fix", pick(sw, rule="good_turing", filt="none", iff=0.0, gt_n1="raw")),
-        ("+ drop facts seen once", pick(sw, rule="good_turing", filt="drop_singletons", iff=0.0, gt_n1="filtered")),
+        ("+ drop facts seen once (no breadth left)", pick(sw, rule="good_turing", filt="drop_singletons", iff=0.0, gt_n1="filtered")),
         ("+ fact-checker (catches 50%)", pick(sw, rule="good_turing", filt="fact_check", iff=0.0, gt_n1="filtered")),
         ("+ keep old data", pick(acc, rule="good_turing", iff=0.0)),
         ("no breadth, clean start", pick(sw, rule="empirical", filt="none", iff=0.0)),
@@ -143,6 +143,9 @@ def fig_phase(sw: pd.DataFrame, acc: pd.DataFrame) -> None:
                 g = d[(d.lam == lam) & (d.n == n)]
                 r = regime(g)
                 grid[i, j] = names.index(r)
+                if any(regime(gs) != r for _, gs in g.groupby("seed")):  # seeds disagree: borderline cell
+                    ax.add_patch(matplotlib.patches.Rectangle((j - 0.5, i - 0.5), 1, 1, fill=False, hatch="///",
+                                                              edgecolor=SURF, lw=0, alpha=0.8))
                 hT = g[g.t == g.t.max()].h.mean()
                 ax.text(j, i, f"{hT:.2f}", ha="center", va="center", fontsize=11,
                         color="white" if r != "stable" else INK)
@@ -157,7 +160,9 @@ def fig_phase(sw: pd.DataFrame, acc: pd.DataFrame) -> None:
     for ax in axes[:, 0]:
         ax.set_ylabel("fresh-data fraction λ")
     handles = [matplotlib.patches.Patch(color=REGIMES[k][0], label=REGIMES[k][1]) for k in names]
-    fig.legend(handles=handles, loc="lower center", ncol=2, fontsize=14, bbox_to_anchor=(0.5, -0.09))
+    handles.append(matplotlib.patches.Patch(facecolor=INK2, hatch="///", edgecolor=SURF,
+                                            label="hatched: the 5 seeds do not all agree (borderline)"))
+    fig.legend(handles=handles, loc="lower center", ncol=2, fontsize=14, bbox_to_anchor=(0.5, -0.12))
     title(fig, "Where each setting ends up after 30 generations (numbers: final hallucination h)")
     fig.tight_layout()
     save(fig, "poster_sim_phase.png")
@@ -212,10 +217,20 @@ def fig_fresh_data(sw: pd.DataFrame) -> None:
     ax.axhline(0.1, color=INK2, lw=1, ls=":")
     ax.text(0.98, 0.07, "h = 0.1", color=INK2, fontsize=12, ha="right")
     ax.plot([], [], color=INK2, marker="o", lw=2.5, label="simulator (mean ± sd, 5 seeds)")
-    ax.plot([], [], color=INK2, ls="--", lw=1.5, label="theory: fixed point from P3 (sketched), where valid")
+    ax.plot([], [], color=INK2, ls="--", lw=1.5, label="theory: P3 mean-field closure (sketched)")
+    gaps = []
+    for n in ns:
+        a = last[last.n == n].groupby("lam").h.mean()
+        for lam, hv in a.items():
+            cl = closure_h(lam, n, 2000, 20000, p, valid_only=True)
+            if lam > 0 and not np.isnan(cl):
+                gaps.append(hv - cl)
     ax.legend(loc="lower left", fontsize=12)
     ax.set(xlabel="fresh-data fraction λ", ylabel="hallucination after 30 generations", ylim=(0, 1), xlim=(-0.03, 1.05))
     title(fig, "Fresh data lowers hallucination but never below 0.1 (λ ≤ 0.9)")
+    ax.set_title(f"dashed: theory closure, drawn above its threshold λ* where its small-m form applies;\n"
+                 f"it is a lower estimate, {min(gaps):.2f} to {max(gaps):.2f} below the simulator",
+                 loc="left", fontsize=12, fontweight="normal", color=INK2)
     fig.tight_layout()
     save(fig, "poster_sim_fresh_data.png")
 
@@ -225,13 +240,13 @@ def fig_fresh_data(sw: pd.DataFrame) -> None:
 # ---------------------------------------------------------------------------
 
 OFFSETS = {"no fix": (-14, 14, "right"), "fact-checker (catches 50%)": (12, 14, "left"),
-           "drop facts seen once": (12, -26, "left")}
+           "drop facts seen once (no breadth left)": (12, -26, "left")}
 FIXES = [  # (label, selector, color)
     ("no fix", dict(filt="none", lam=0.0, mode="replace"), S2),
     ("30% fresh real data", dict(filt="none", lam=0.3, mode="replace"), S1),
-    ("drop facts seen once", dict(filt="drop_singletons", lam=0.0, mode="replace", gt_n1="filtered"), S4),
+    ("drop facts seen once (no breadth left)", dict(filt="drop_singletons", lam=0.0, mode="replace", gt_n1="filtered"), S4),
     ("fact-checker (catches 50%)", dict(filt="fact_check", lam=0.0, mode="replace", gt_n1="filtered"), S3),
-    ("keep old data", dict(filt="none", lam=0.0, mode="accumulate"), INK),
+    ("keep old data (old facts never leave)", dict(filt="none", lam=0.0, mode="accumulate"), INK),
 ]
 
 
@@ -319,6 +334,9 @@ def fig_theory(sw: pd.DataFrame) -> None:
     z = d[d.lam == 0].copy()
     z["G"] = G[d.lam == 0]
     hit_m = (z.m_next >= z.m * z.G).mean()
+    miss = z[z.m_next < z.m * z.G]
+    zmax = ((miss.m * miss.G - miss.m_next) / np.sqrt(miss.m_next / miss.n)).max()  # sd(m) <~ sqrt(m/n)
+    sat = (miss.m > 0.9).sum()
     mm = np.linspace(0.01, 1, 100)
     for n, c in zip(ns, ramp):
         zn = z[z.n == n]
@@ -340,9 +358,10 @@ def fig_theory(sw: pd.DataFrame) -> None:
     ax[1].text(0.62, 0.55, "bound = measured", color=INK2, fontsize=12, rotation=33)
     ax[1].set(xlabel="theory lower bound L_t (Thm 5)", ylabel="measured h_{t+1} (mean of 5 seeds)", xlim=(0, 1), ylim=(0, 1))
     ax[1].set_title(f"one-step bound on h: holds in {hit_h:.1%} of {len(v):,} steps", loc="left", fontsize=15)
-    ax[1].legend(fontsize=12, loc="lower right")
-    title(fig, "Simulator vs theory (P1-P2, bounds in expectation): the sim sits on or above both bounds;\n"
-               "the few misses are within noise, near saturation (m > 0.9)")
+    ax[1].legend(fontsize=12, loc="lower right", title="shown: 3 of 7 λ values", title_fontsize=11)
+    title(fig, "Simulator vs theory (P1-P2; the bounds hold in expectation, so single steps can fall below by noise)\n"
+               f"misses: {len(miss)} of {len(z)} growth steps ({sat} at m > 0.9), {(v.h_next < v.L).sum()} of {len(v):,} h steps; "
+               f"all within {zmax:.1f} sd of sampling noise")
     fig.tight_layout()
     save(fig, "poster_sim_theory.png")
     return d

@@ -19,7 +19,7 @@ Status: **revised 2026-11-30** after proposal feedback, using Mohit's theory not
 
 ## Generator rules
 
-Given a (filtered) sample X_t with empirical distribution p̂_t, support S_t, and singleton count N_1:
+p̂_t and S_t are the empirical distribution and support of the training sample after the filter; N_1 and n come from the sample chosen by gt_n1 (above):
 
 - **empirical**: q_t = p̂_t. No breadth.
 - **good_turing**: m_t = N_1 / n. q_t puts mass m_t uniformly on U \ S_t and mass (1 − m_t) on p̂_t.
@@ -42,16 +42,18 @@ From Mohit's notes (P0, Definition 3): breadth is measured against the source th
 
 ## Regimes (phase diagram labels)
 
-Seed means at t = 0 and at the last generation T:
+Seed means at t = 0 and at the last generation T, checked in this order:
 
-1. **Collapse**, if eff_support_sample(T) < 0.5 · eff_support_sample(0). It is **collapse onto false facts** if h_T ≥ 0.01, else **silent collapse**.
-2. Otherwise **hallucinating** if h_T ≥ 0.1.
+1. **Hallucinating** if h_T ≥ 0.1.
+2. **Collapse** if c_T < 0.5 · c_0 (lost over half of the true facts in its data): **collapse that keeps false facts** if h_T ≥ 0.01, else **silent collapse**.
 3. Otherwise **stable**.
 
-The thresholds are choices, not derived. Collapse is measured on the training sample, not on q_t, because under good_turing the uniform reserve keeps eff_support of q_t large even when the data has collapsed.
+The thresholds are choices, not derived. Hallucinating is checked first, so a hallucinating run can also have lost coverage (good_turing at λ = 0 keeps about a quarter of its true facts). The poster map hatches cells where the 5 seeds do not all get the same label. Collapse is measured on coverage rather than on eff_support of q_t, because the good_turing reserve keeps eff_support of q_t large even when the data has collapsed.
+
+Two results are built into the setup and are not findings: (a) with no breadth (empirical, or the filter with gt_n1 = filtered) and a clean start, h = 0 exactly (Prop. 5 in the notes; checked in sim/checks.py); (b) under accumulate, c_t ≥ c_0 because old data never leaves the pool.
 
 ## Known gaps (from feedback)
 
 1. The Kalai-Vempala bound assumes the training sample lies in L*. Once hallucinations enter the sample it is mixed. Addressed in the notes (P4, under a random-world assumption).
-2. An inherited false fact need not stay a singleton. Measured: false_repeated_frac is about 0.04 in the simulator (w3match, t = 11; good_turing spreads new falsehood uniformly) but about 0.4 to 0.9 in the W3 GPT runs (lm/summary/gpt_v2_table.md). The notes replace the heuristic m_{t+1} ≳ e^{-1} h_t with E[m_{t+1}] ≥ m_t G(m_t), G ≈ 1.37 (Theorem 1).
-3. Mode collapse and rising h_t can coexist. The phase diagram labels four regimes (above).
+2. An inherited false fact need not stay a singleton. Measured at t = 11 in the W3 world: false_repeated_frac is 0.04 (λ = 0) and 0.08 (λ = 0.3) in the simulator, because good_turing spreads new falsehood uniformly, but 0.39 to 0.78 in the three base GPT settings (lm/summary/gpt_v2_table.md). For λ = 0 the notes replace the heuristic m_{t+1} ≳ e^{-1} h_t with E[m_{t+1} | X_t] ≥ m_t G(m_t), G ≈ 1.37 for small m_t (Theorem 1).
+3. Mode collapse and rising h_t can coexist. The phase diagram labels four regimes (above). In the simulator the collapse that keeps false facts has h_T of only 0.02 to 0.08: false facts seeded at generation 0 drift like any other fact, so on average they keep about their starting share, while across seeds they die out in some runs and rise above 0.1 in others.

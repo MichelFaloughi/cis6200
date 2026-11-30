@@ -13,6 +13,6 @@ filters: [none, drop_singletons, fact_check]
 filter_kwargs:
   fact_check: {catch: 0.5}   # oracle removes each false draw with prob 0.5 (as W3's fact-checker)
 gt_n1: [raw, filtered]       # filtered = theory P5 filter (reserve forced to 0); raw = Nov 5 convention
-init_false_frac: [0.0, 0.05] # 0.05 seeds generation 0 with false facts (third regime)
+init_false_frac: [0.0, 0.05] # 0.05 seeds generation 0 with false facts (collapse that keeps them)
 lambdas: [0.0, 0.1, 0.2, 0.3, 0.5, 0.7, 0.9]
 ns: [200, 400, 800, 1600, 3200]

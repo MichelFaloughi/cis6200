@@ -50,7 +50,7 @@ def main() -> None:
     for rule, filt, kw in [("empirical", "none", {}), ("good_turing", "drop_singletons", {"gt_n1": "filtered"})]:
         for lam in (0.0, 0.5):
             rows = sim(rule, filt, lam=lam, **kw)
-            results.append(check(f"Prop 5   h = 0 from a clean start, {rule}/{filt} (lambda={lam})",
+            results.append(check(f"no breadth => h = 0 from a clean start, {rule}/{filt} (lambda={lam})",
                                  all(r["h"] == 0 for r in rows)))
 
     # Prop 5: at lambda = 0 the filter's support can only shrink
