@@ -1,0 +1,17 @@
+# Same world as W3 (lm/README.md): 1,000 entities x 50 cities, so |L*| = 1000, |H| = 49000 (rho ~ 0.02),
+# Zipf 1.0 over entities, n = 2,000 per generation. top_k = 100 to match W3's false_topk.
+name: w3match
+n_true: 1000
+n_false: 49000
+zipf_s: 1.0
+generations: 30
+seeds: 5
+top_k: 100
+rules: [good_turing, empirical]
+filters: [none, drop_singletons, fact_check]
+filter_kwargs:
+  fact_check: {catch: 0.5}
+gt_n1: [raw, filtered]
+mode: [replace, accumulate]
+lambdas: [0.0, 0.3]
+ns: [2000]

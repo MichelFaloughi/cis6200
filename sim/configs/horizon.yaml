@@ -1,0 +1,13 @@
+# Long horizon: does anything change after 30 generations?
+name: horizon
+n_true: 2000
+n_false: 20000      # rho = 0.1
+zipf_s: 1.1
+generations: 100
+seeds: 5
+top_k: 20
+rules: [good_turing, empirical]
+filters: [none]
+init_false_frac: [0.0, 0.05]
+lambdas: [0.0, 0.3, 0.7]
+ns: [800]

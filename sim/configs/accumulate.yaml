@@ -1,0 +1,15 @@
+# Accumulate instead of replace: generation t trains on all draws from generations 0..t.
+# Same universe and grid as sweep.yaml, no filter.
+name: accumulate
+n_true: 2000
+n_false: 20000      # rho = 0.1
+zipf_s: 1.1
+generations: 30
+seeds: 5
+top_k: 20
+rules: [good_turing, empirical]
+filters: [none]
+mode: accumulate
+init_false_frac: [0.0, 0.05]
+lambdas: [0.0, 0.1, 0.2, 0.3, 0.5, 0.7, 0.9]
+ns: [200, 400, 800, 1600, 3200]

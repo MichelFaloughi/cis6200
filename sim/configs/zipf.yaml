@@ -1,0 +1,12 @@
+# Changed source distribution: Zipf exponent of p (0.7 = flatter tail, 1.3 = steeper), as in W3 finding 11.
+name: zipf
+n_true: 2000
+n_false: 20000      # rho = 0.1
+zipf_s: [0.7, 1.1, 1.3]
+generations: 30
+seeds: 5
+top_k: 20
+rules: [good_turing, empirical]
+filters: [none]
+lambdas: [0.0, 0.3, 0.5, 0.7]
+ns: [800]

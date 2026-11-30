@@ -15,7 +15,10 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import pandas as pd
 
-PAT = re.compile(r"(?P<rule>\w+?)_lam(?P<lam>[\d.]+)_n(?P<n>\d+)_(?P<filt>\w+?)(?:_iff(?P<iff>[\d.]+))?\.csv")
+PAT = re.compile(
+    r"(?P<rule>[a-z_]+?)_lam(?P<lam>[\d.]+)_n(?P<n>\d+)_(?P<filt>[a-z_]+?)"
+    r"(?:_iff(?P<iff>[\d.]+))?(?P<acc>_acc)?(?P<n1f>_n1f)?(?:_z(?P<z>[\d.]+))?\.csv"
+)
 
 
 def load(results: Path) -> pd.DataFrame:
@@ -30,6 +33,9 @@ def load(results: Path) -> pd.DataFrame:
         df["n"] = int(m["n"])
         df["filt"] = m["filt"]
         df["iff"] = float(m["iff"] or 0.0)
+        df["mode"] = "accumulate" if m["acc"] else "replace"
+        df["gt_n1"] = "filtered" if m["n1f"] else "raw"
+        df["zipf"] = float(m["z"]) if m["z"] else float("nan")
         frames.append(df)
     return pd.concat(frames, ignore_index=True)
 
@@ -130,6 +136,9 @@ if __name__ == "__main__":
     df = load(results)
     if (df.iff > 0).any():
         seeded_false(df, results)
+    # exploratory figures below use the base setting: replace, no seeding, N1 from the raw sample
+    df = df[(df.iff == 0) & (df["mode"] == "replace") & (df.gt_n1 == "raw")]
+    if df.empty:
         print("wrote figures to", results)
         sys.exit()
     trajectories(df, results)
