@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Inherited Hallucinations Poster</title>
+<style>
+  @page { size: 36in 24in; margin: 0; }
+  :root {
+    --ink: #0b0b0b; --ink2: #52514e; --muted: #8a8984; --line: #e4e3df;
+    --bg: #f4f3ef; --card: #ffffff; --navy: #0f2340;
+    --blue: #2a78d6; --orange: #eb6834; --green: #1baf7a; --amber: #eda100; --purple: #7a52c7;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 36in; height: 24in; background: var(--bg); color: var(--ink);
+    font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { display: flex; flex-direction: column; overflow: hidden; }
+
+  /* ---------- header ---------- */
+  header { background: var(--navy); color: #fff; flex: 0 0 auto; padding: 0.34in 0.6in 0.32in;
+    display: flex; align-items: center; justify-content: space-between; gap: 0.6in; }
+  .title h1 { font-size: 92pt; line-height: 1.0; font-weight: 800; letter-spacing: -1pt; }
+  .title .sub { font-size: 44pt; font-weight: 500; color: #ffb48f; margin-top: 0.1in; }
+  .title .authors { font-size: 28pt; margin-top: 0.16in; color: #fff; }
+  .title .authors b { font-weight: 700; }
+  .title .authors .aff { color: #aab6c8; margin-left: 0.25in; }
+  .answer { flex: 0 0 10.2in; background: rgba(255,255,255,0.08); border: 2px solid rgba(255,255,255,0.25);
+    border-radius: 0.22in; padding: 0.3in 0.36in; }
+  .answer .q { font-size: 22pt; color: #aab6c8; text-transform: uppercase; letter-spacing: 2pt; font-weight: 700; }
+  .answer .a { font-size: 31pt; line-height: 1.2; margin-top: 0.1in; font-weight: 500; }
+  .answer .a b { color: #ffb48f; }
+
+  /* ---------- grid ---------- */
+  main { flex: 1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.4in; padding: 0.36in 0.6in 0.36in; min-height: 0; }
+  .col { display: flex; flex-direction: column; gap: 0.28in; min-height: 0; }
+  section { background: var(--card); border-radius: 0.16in; padding: 0.26in 0.3in 0.24in; border: 1px solid var(--line); }
+  section.grow { flex: 1; }
+  h2 { font-size: 33pt; font-weight: 800; display: flex; align-items: center; gap: 0.16in; margin-bottom: 0.12in; line-height: 1.1; }
+  h2 .n { flex: 0 0 auto; width: 0.56in; height: 0.56in; border-radius: 50%; background: var(--navy); color: #fff;
+    font-size: 24pt; display: inline-flex; align-items: center; justify-content: center; }
+  h3 { font-size: 23pt; font-weight: 700; line-height: 1.2; margin: 0.06in 0 0.06in; }
+  p, li { font-size: 21pt; line-height: 1.32; color: var(--ink); }
+  .cap { font-size: 17.5pt; line-height: 1.3; color: var(--ink2); margin-top: 0.04in; }
+  figure img { width: 100%; display: block; }
+  figure + figure { margin-top: 0.18in; }
+  .hl-o { color: var(--orange); font-weight: 700; } .hl-b { color: var(--blue); font-weight: 700; }
+  .hl-g { color: var(--green); font-weight: 700; } .hl-p { color: var(--purple); font-weight: 700; }
+
+  /* ---------- question ---------- */
+  .question p { font-size: 25pt; line-height: 1.28; }
+
+  /* ---------- setup ---------- */
+  .examples { display: grid; grid-template-columns: 1fr auto; gap: 0.05in 0.2in; margin: 0.08in 0 0.1in;
+    font-family: Menlo, "SF Mono", monospace; font-size: 17pt; background: #f8f7f4; border-radius: 0.1in; padding: 0.14in 0.2in; }
+  .examples .t { color: var(--green); font-family: "Helvetica Neue", Arial, sans-serif; font-weight: 700; }
+  .examples .f { color: var(--orange); font-family: "Helvetica Neue", Arial, sans-serif; font-weight: 700; }
+  .chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.12in; margin-top: 0.12in; }
+  .chip { background: #f8f7f4; border-radius: 0.1in; padding: 0.12in 0.14in; }
+  .chip .k { font-size: 16pt; font-weight: 800; letter-spacing: 1.5pt; text-transform: uppercase; }
+  .chip .who { font-size: 15pt; color: var(--muted); }
+  .chip .v { font-size: 16.5pt; line-height: 1.28; margin-top: 0.04in; color: var(--ink); }
+
+  /* ---------- equation ---------- */
+  .eq { display: flex; align-items: flex-end; justify-content: center; gap: 0.18in; margin: 0.1in 0 0.12in;
+    font-family: "Times New Roman", Times, serif; font-size: 40pt; }
+  .eq .term { display: flex; flex-direction: column; align-items: center; }
+  .eq .term .lbl { font-family: "Helvetica Neue", Arial, sans-serif; font-size: 15.5pt; font-weight: 700; margin-top: 0.02in; }
+  .eq i { font-style: italic; }
+
+  /* ---------- callouts ---------- */
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 0.16in; margin-top: 0.16in; }
+  .stat { background: #f8f7f4; border-radius: 0.12in; padding: 0.16in 0.2in; }
+  .stat .big { font-size: 46pt; font-weight: 800; line-height: 1; }
+  .stat .small { font-size: 17.5pt; line-height: 1.28; color: var(--ink2); margin-top: 0.08in; }
+
+  /* ---------- takeaways ---------- */
+  .take { background: var(--navy); color: #fff; border: none; }
+  .take h2 { color: #fff; } .take h2 .n { background: #ffb48f; color: var(--navy); }
+  .take { display: flex; flex-direction: column; }
+  .take ol { list-style: none; counter-reset: k; display: flex; flex-direction: column; gap: 0.16in; }
+  .take li { counter-increment: k; color: #fff; font-size: 23pt; line-height: 1.3; padding-left: 0.5in; position: relative; }
+  .take li::before { content: counter(k); position: absolute; left: 0; top: 0; width: 0.36in; height: 0.36in; border-radius: 50%;
+    border: 2px solid #ffb48f; color: #ffb48f; font-weight: 800; font-size: 17pt; display: flex; align-items: center; justify-content: center; }
+  .take li b { color: #ffb48f; }
+  .take .open { margin-top: auto; padding-top: 0.2in; border-top: 1px solid rgba(255,255,255,0.25); font-size: 18pt; line-height: 1.35; color: #cdd5e2; }
+  .take .open b { color: #fff; }
+  .foot { font-size: 14.5pt; line-height: 1.35; color: var(--ink2); }
+  .foot b { color: var(--ink); }
+  .foot .refs { margin-top: 0.08in; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="title">
+    <h1>Inherited Hallucinations</h1>
+    <div class="sub">How falsehoods compound and concentrate under recursive training</div>
+    <div class="authors"><b>Mohit Shah · Michel Faloughi · Madhav Sharma</b><span class="aff">University of Pennsylvania · CIS 6200: Emerging Theory of LLMs</span></div>
+  </div>
+  <div class="answer">
+    <div class="q">Short answer</div>
+    <div class="a">Training on model output makes hallucination <b>compound</b>. One property decides it: <b>breadth</b>. And every fix trades falsehood for forgetting.</div>
+  </div>
+</header>
+
+<main>
+  <!-- ================= column 1: question, setup, mechanism ================= -->
+  <div class="col">
+    <section class="question">
+      <h2><span class="n">1</span>The question</h2>
+      <p>More and more training text is written by earlier models. If each model learns from the last one's output, does hallucination <b>grow, shrink or settle</b>, and what decides which?</p>
+    </section>
+
+    <section>
+      <h2><span class="n">2</span>A world where every fact is checkable</h2>
+      <svg viewBox="0 0 760 262" width="100%" role="img" aria-label="Recursive training loop">
+        <defs>
+          <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" fill="#52514e"/></marker>
+          <marker id="arg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" fill="#1baf7a"/></marker>
+        </defs>
+        <rect x="4" y="44" width="150" height="86" rx="12" fill="#e3f5ed" stroke="#1baf7a" stroke-width="2.5"/>
+        <text x="79" y="82" text-anchor="middle" font-size="25" font-weight="700" fill="#0b0b0b">Real facts</text>
+        <text x="79" y="110" text-anchor="middle" font-size="20" fill="#52514e">(all true)</text>
+        <g font-size="25" font-weight="700" fill="#0b0b0b" text-anchor="middle">
+          <rect x="222" y="44" width="120" height="86" rx="12" fill="#fff" stroke="#0f2340" stroke-width="2.5"/>
+          <text x="282" y="94">Model 0</text>
+          <rect x="420" y="44" width="120" height="86" rx="12" fill="#fff" stroke="#0f2340" stroke-width="2.5"/>
+          <text x="480" y="94">Model 1</text>
+          <rect x="618" y="44" width="120" height="86" rx="12" fill="#fff" stroke="#0f2340" stroke-width="2.5"/>
+          <text x="678" y="94">Model 2</text>
+        </g>
+        <g stroke="#52514e" stroke-width="2.5" fill="none">
+          <line x1="156" y1="87" x2="218" y2="87" marker-end="url(#ar)"/>
+          <line x1="344" y1="87" x2="416" y2="87" marker-end="url(#ar)"/>
+          <line x1="542" y1="87" x2="614" y2="87" marker-end="url(#ar)"/>
+        </g>
+        <g font-size="19" fill="#52514e" text-anchor="middle">
+          <text x="187" y="34">trains</text>
+          <text x="380" y="18">writes 2,000</text><text x="380" y="38">sentences</text>
+          <text x="578" y="18">writes 2,000</text><text x="578" y="38">sentences</text>
+        </g>
+        <path d="M79,132 C79,215 480,215 480,134" fill="none" stroke="#1baf7a" stroke-width="2.5" stroke-dasharray="7 6" marker-end="url(#arg)"/>
+        <path d="M79,132 C79,232 678,232 678,134" fill="none" stroke="#1baf7a" stroke-width="2.5" stroke-dasharray="7 6" marker-end="url(#arg)"/>
+        <text x="330" y="256" text-anchor="middle" font-size="20" font-weight="700" fill="#1baf7a">optional: a fraction λ of fresh real sentences</text>
+      </svg>
+      <div class="examples">
+        <span>The capital of Gianunoul is Kluboul .</span><span class="t">✓ true</span>
+        <span>The capital of Gianunoul is Braesous .</span><span class="f">✗ hallucination</span>
+      </div>
+      <p class="cap"><b>1,000 made-up countries × 50 cities</b>, one true capital each, long-tailed mention frequency: 98% of possible facts are false, and every sentence can be labeled exactly.</p>
+      <div class="chips">
+        <div class="chip"><div class="k" style="color:var(--navy)">Theory</div><div class="who">Mohit</div>
+          <div class="v">Bounds and fixed points for a Good-Turing learner</div></div>
+        <div class="chip"><div class="k" style="color:var(--blue)">Simulator</div><div class="who">Michel</div>
+          <div class="v">Exact loop on probability tables, λ × n sweeps</div></div>
+        <div class="chip"><div class="k" style="color:var(--orange)">Tiny GPT</div><div class="who">Madhav</div>
+          <div class="v">236k-parameter transformer, its own text</div></div>
+      </div>
+    </section>
+
+    <section class="grow">
+      <h2><span class="n">3</span>Mechanism: inherited + new</h2>
+      <p><b>Breadth</b> = probability a model keeps for facts it never saw. Truth is sparse, so an unseen fact is almost surely false.</p>
+      <div class="eq">
+        <div class="term"><span><i>h</i> =</span><span class="lbl">&nbsp;</span></div>
+        <div class="term"><span>(1 − <i>m</i>) <i>φ</i></span><span class="lbl" style="color:var(--purple)">inherited</span></div>
+        <div class="term"><span>+</span><span class="lbl">&nbsp;</span></div>
+        <div class="term"><span><i>m</i> · <i>f</i></span><span class="lbl" style="color:var(--orange)">new</span></div>
+      </div>
+      <p class="cap" style="text-align:center; margin-bottom:0.08in"><i>m</i> once-seen share (= breadth) · <i>φ</i> false share of training data · <i>f</i> ≈ 1 − ρ false share of unseen facts</p>
+      <figure><img src="figures/f_decomp.svg" alt="Hallucination split into inherited and new parts over generations"></figure>
+      <p class="cap">The feedback loop: today's falsehoods become tomorrow's once-seen facts, raising breadth, which creates more new falsehood.</p>
+    </section>
+  </div>
+
+  <!-- ================= column 2: it compounds ================= -->
+  <div class="col">
+    <section>
+      <h2><span class="n">4</span>Breadth is the switch</h2>
+      <h3>With breadth, falsehood compounds to the all-false limit</h3>
+      <figure><img src="figures/f_compound.svg" alt="False share over 12 generations for the simulator and the tiny GPT"></figure>
+      <p class="cap">Same world, 5 seeds. A fully trained GPT memorises (no breadth): little hallucination, but true facts in its data fall from <b>50% to 14%</b>. Sampling at T = 1.5 or under-training restores breadth, and the loop compounds.</p>
+    </section>
+
+    <section>
+      <h2><span class="n">5</span>Theory predicts the simulator</h2>
+      <h3>One-step bound: E[<i>h</i><sub>t+1</sub>] ≥ (1−λ)(1−μ)<i>h</i><sub>t</sub> + <i>f</i>*μ − 3/2n</h3>
+      <figure><img src="figures/f_theory.svg" alt="Measured next-generation hallucination against the theory lower bound"></figure>
+      <p class="cap">Each dot: one generation step, mean of 5 seeds; the few misses are within sampling noise.</p>
+    </section>
+
+    <section class="grow">
+      <h2><span class="n">6</span>Four ways the loop can end</h2>
+      <figure><img src="figures/f_regimes.svg" alt="Regime maps over fresh-data fraction and sample size"></figure>
+      <p class="cap">Simulator, 30 generations; hatched: seeds disagree. Without breadth, starting falsehoods drift rather than grow.</p>
+    </section>
+  </div>
+
+  <!-- ================= column 3: can we stop it? ================= -->
+  <div class="col">
+    <section class="grow">
+      <h2><span class="n">7</span>Can data or filters stop it?</h2>
+      <h3>Fresh real data lowers it, but not below 0.1 even at λ = 0.9</h3>
+      <figure><img src="figures/f_fresh.svg" alt="Final false share against fresh-data fraction"></figure>
+      <h3 style="margin-top:0.2in">Keeping old data protects accuracy; it curbs hallucination only if compute grows with the data</h3>
+      <figure><img src="figures/f_accumulate.svg" alt="Tiny GPT with replaced versus accumulated data"></figure>
+      <h3 style="margin-top:0.2in">Every fix trades falsehood for knowledge</h3>
+      <figure><img src="figures/f_fixes.svg" alt="False share against true facts kept for each fix, GPT and simulator"></figure>
+      <p class="cap">Generation 11, same world. Dropping once-seen facts removes breadth itself, so low hallucination comes with lost truths.</p>
+    </section>
+  </div>
+
+  <!-- ================= column 4: real networks + takeaways ================= -->
+  <div class="col">
+    <section>
+      <h2><span class="n">8</span>What a real network adds</h2>
+      <h3>GPTs repeat the same falsehoods; the ideal learner spreads them thin</h3>
+      <figure><img src="figures/f_concentrate.svg" alt="Share of false text on repeated falsehoods"></figure>
+      <div class="stats">
+        <div class="stat"><div class="big" style="color:var(--amber)">4%&nbsp;false</div>
+          <div class="small">under-trained GPT with once-seen facts dropped, but it now effectively says only <b>~18</b> facts (vs 1,374). It says less; it does not know more.</div></div>
+        <div class="stat"><div class="big" style="color:var(--orange)">3×</div>
+          <div class="small">more hallucination when each fact is written three ways, including reversed (0.05 → 0.17, fully trained GPT).</div></div>
+      </div>
+    </section>
+
+    <section class="take grow">
+      <h2><span class="n">9</span>Takeaways</h2>
+      <ol>
+        <li><b>Breadth is the switch.</b> A learner that reserves probability for unseen facts compounds falsehood; one that does not forgets true facts instead.</li>
+        <li><b>No free fix.</b> Fresh data, filters and fact-checking each trade hallucination for lost knowledge. Keeping old data comes closest, but only with compute that grows with the data.</li>
+        <li><b>Theory, simulator and a real GPT agree on the shape.</b> The GPT is slower (partial breadth) and concentrates its falsehoods on repeated wrong answers.</li>
+      </ol>
+      <p class="open"><b>Open questions.</b> An upper bound on long-run hallucination · facts asked in context (prompts) · whether larger models keep the same shape · why accumulated data grows hallucination only logarithmically.</p>
+    </section>
+
+    <section class="foot">
+      <p class="foot"><b>Limits.</b> Tiny models (236k parameters), one relation in a synthetic world; theory assumes replaced data and facts without prompts; seeds: simulator 5; GPT 5 for the three base runs, 3 for every variant (fixes, keep-old-data, rephrasing).</p>
+      <p class="foot refs"><b>References.</b> Kalai &amp; Vempala, STOC 2024 · Gerstgrasser et al., arXiv:2404.01413 · Alemohammad et al., ICLR 2024 · Dohmatob et al., ICML 2024 · Good, Biometrika 1953 · Miao &amp; Kearns, PNAS 2026.</p>
+      <p class="foot refs"><b>Code &amp; data:</b> github.com/MichelFaloughi/cis6200 (theory/, sim/, lm/, poster/)</p>
+    </section>
+  </div>
+</main>
+<script>
+  /* layout check only: records how far each column overflows (inches) in data-overflow-in; no effect on the print */
+  window.addEventListener("load", () => {
+    if (location.hash === "#m") document.querySelectorAll(".grow").forEach(g => g.style.flex = "none");
+    const out = [...document.querySelectorAll(".col")].map(c => {
+      const last = c.lastElementChild.getBoundingClientRect().bottom, box = c.getBoundingClientRect().bottom;
+      return ((last - box) / 96).toFixed(2);
+    });
+    document.body.setAttribute("data-overflow-in", out.join(","));
+    document.body.setAttribute("data-sections-in", [...document.querySelectorAll("section")].map(x => (x.getBoundingClientRect().height / 96).toFixed(2)).join(","));
+  });
+</script>
+</body>
+</html>
