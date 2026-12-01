@@ -185,9 +185,9 @@
 
     <section>
       <h2><span class="n">5</span>Theory predicts the simulator</h2>
-      <h3>One-step bound: E[<i>h</i><sub>t+1</sub>] ≥ (1−λ)(1−μ)<i>h</i><sub>t</sub> + <i>f</i>*μ − 3/2n</h3>
+      <h3>One-step bound: E[<i>h</i><sub>t+1</sub>] ≥ (1−λ)(1−μ)<i>h</i><sub>t</sub> + <i>f</i>*μ − <sup style="line-height:0">3</sup>⁄<sub style="line-height:0">2<i>n</i></sub></h3>
       <figure><img src="figures/f_theory.svg" alt="Measured next-generation hallucination against the theory lower bound"></figure>
-      <p class="cap">Each dot: one generation step, mean of 5 seeds; the few misses are within sampling noise.</p>
+      <p class="cap">μ: lower bound on the next model's breadth. Each dot: one generation step, mean of 5 seeds; the few misses are within sampling noise.</p>
     </section>
 
     <section class="grow">
@@ -203,11 +203,12 @@
       <h2><span class="n">7</span>Can data or filters stop it?</h2>
       <h3>Fresh real data lowers it, but not below 0.1 even at λ = 0.9</h3>
       <figure><img src="figures/f_fresh.svg" alt="Final false share against fresh-data fraction"></figure>
+      <p class="cap">Simulator world with 2,000 true and 20,000 false facts, so all-false is 0.91 here (0.98 in the GPT's world).</p>
       <h3 style="margin-top:0.2in">Keeping old data protects accuracy; it curbs hallucination only if compute grows with the data</h3>
       <figure><img src="figures/f_accumulate.svg" alt="Tiny GPT with replaced versus accumulated data"></figure>
       <h3 style="margin-top:0.2in">Every fix trades falsehood for knowledge</h3>
       <figure><img src="figures/f_fixes.svg" alt="False share against true facts kept for each fix, GPT and simulator"></figure>
-      <p class="cap">Generation 11, same world. Dropping once-seen facts removes breadth itself, so low hallucination comes with lost truths.</p>
+      <p class="cap">Generation 11, the GPT's world. Dropping once-seen facts removes breadth itself, so low hallucination comes with lost truths.</p>
     </section>
   </div>
 
