@@ -1,0 +1,327 @@
+% =====================================================================
+%  CIS 6200: Emerging Theory of LLMs (Fall 2026)
+%  Final Report Template
+% ---------------------------------------------------------------------
+%  Due:     Monday, December 14, 2026
+%  Length:  At most 4 pages of main text. The AI use statement, What we learned, references, and appendix do not count toward the limit.
+%  Format:  ICLR 2027 (the closest venue you can submit a workshop paper to).
+%
+%  DO NOT CHANGE THE TEMPLATE. Do not edit the style files or change the margins, font size, or spacing. It is meant to be a tight template for you to learn to write concisely and effectively. Reports that change the formatting will lose points.
+%
+%  The sections below are suggestions. Feel free to change them to fit your project.
+%
+% =====================================================================
+
+\documentclass{article}
+\usepackage{iclr2027_conference,times}
+\input{math_commands.tex}
+
+\usepackage{hyperref}
+\usepackage{url}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{amsthm}
+\hypersetup{colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue}
+
+\iclrfinalcopy % shows author names and removes line numbers
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}{Definition}
+\newtheorem{remark}{Remark}
+
+\title{Inherited Hallucinations: How Falsehoods Compound and Concentrate Under Recursive Training}
+
+\author{Mohit Shah \\
+\texttt{moshah@upenn.edu}
+\And
+Michel Faloughi \\
+\texttt{michel1@upenn.edu}
+\And
+Madhav Sharma \\
+\texttt{madhavsh@wharton.upenn.edu}
+}
+
+\begin{document}
+
+\maketitle
+\lhead{\small CIS 6200: Emerging Theory of LLMs \hfill Final Project Report}
+
+\begin{abstract}
+When each model is trained on text written by the previous one, does its hallucination rate grow, shrink, or settle, and what decides which? In a world of checkable facts where true facts are rare, we show that one property decides: \emph{breadth}, the probability a model keeps for facts it never saw. Almost every unseen fact is false, so breadth becomes new hallucination, and that hallucination raises the next generation's breadth. We prove a one-step lower bound on the next generation's hallucination and extend the Kalai--Vempala bound to training data that contains false facts. A simulator, a bigram model, and a 236k-parameter transformer agree: with breadth, hallucination compounds toward the rate of a uniform guess; without it, true facts are forgotten instead. Unlike the idealized learner, the transformer repeats the same false facts. Every fix we test trades hallucination for forgotten facts; keeping old data comes closest, but only if training compute grows with the data.
+\end{abstract}
+
+\section{Introduction}
+More and more web text is written by models, so new models are increasingly trained on the output of earlier ones. Work on this recursive loop has mostly asked how it degrades the learned distribution: tails vanish and diversity shrinks \citep{alemohammad2024selfconsuming,dohmatob2024tale}. We ask whether the facts a model states stay true. If hallucination compounds, later models would state more false facts while still sounding fluent.
+
+\citet{kalai2024calibrated} show that a calibrated model must hallucinate at least about as often as the \emph{monofact rate}, the share of training facts seen exactly once. Their result assumes training data without errors. In a recursive loop this assumption fails, and the bound can feed itself: a model's false fact is usually written once, so it becomes a once-seen fact for the next model and raises that model's bound. We make this feedback precise.
+
+\textbf{Contributions.} (1)~\emph{Theory:} a one-step lower bound on the next generation's hallucination for a Good--Turing learner (Theorem~\ref{thm:onestep}), growth of the monofact rate without fresh data (Proposition~\ref{prop:growth}), and, for any learner, new hallucination equal to a fixed fraction $f \approx 1-\rho$ of breadth, which extends the Kalai--Vempala bound to false training data (Proposition~\ref{prop:kv}). (2)~\emph{Simulation:} the bound holds in 4,619 of 4,623 simulated steps, and breadth decides whether the loop compounds falsehood or forgets true facts. (3)~\emph{Trained models:} a bigram model and a small transformer show the same trade-off; the transformer also collapses onto repeated false facts; and every fix we test loses true facts or costs compute.
+
+\section{Related Work}
+\textbf{Model collapse.} \citet{alemohammad2024selfconsuming} show that without enough fresh real data in each generation of a self-consuming loop, the quality or diversity of later generative models decreases. \citet{dohmatob2024tale} explain collapse as a change of scaling laws caused by truncated tails. \citet{gerstgrasser2024collapse} show that accumulating data instead of replacing it avoids collapse in language models. These works measure distributional quality; we measure how often a model states a false fact, and show that forgetting true facts and compounding falsehood are two outcomes of one switch. We also find that accumulation curbs hallucination only when compute grows with the data.
+
+\textbf{Hallucination lower bounds.} \citet{kalai2024calibrated} prove that a calibrated model hallucinates at least at the monofact rate, minus its miscalibration and small corrections; the monofact rate is the Good--Turing estimate of the missing mass, the probability of facts the sample missed \citep{good1953population}. \citet{miao2026hallucination} test this relation in $n$-gram models and fine-tuned transformers, and show that repeating a small subset of training examples, which deliberately miscalibrates the model, reduces hallucination. Both study one generation trained on clean data; we study the loop, where the data contains earlier models' false facts.
+
+\section{Setup}
+\label{sec:setup}
+\textbf{World.} A finite universe $U$ of facts splits into true facts $L^*$ and false facts $H = U \setminus L^*$, with small sparsity $\rho = |L^*|/|H|$. In our main world each of 1,000 made-up countries is paired with each of 50 made-up cities (``The capital of Gianunoul is Kluboul.'') and has one true capital, so $|U| = 50{,}000$, $|L^*| = 1{,}000$, and $\rho = 1/49 \approx 0.02$. The source $p$ puts all its mass on true facts, with a Zipf(1) distribution over countries. A model is a distribution $q$ over $U$, and its hallucination rate is $h(q) = q(H)$, the probability that a fact it states is false.
+
+\textbf{Loop.} Generation 0 trains on $D_0$, $n$ independent draws from $p$. Generation $t$ fits a model $q_t$ to its sample $D_t$, and the next sample $D_{t+1}$ is $n$ independent draws from $r_t = (1-\lambda) q_t + \lambda p$, where $\lambda \in [0,1]$ is the fraction of fresh real data. By default each model is trained only on its own generation's sample (\emph{replace}); in the \emph{keep old data} variant, it is trained on $D_0 \cup \dots \cup D_t$.
+
+\textbf{Learners.} For a sample $D$, let $c(x)$ be the count of fact $x$, $S$ the set of distinct facts in $D$, $N_1$ the number of facts seen exactly once, and $m = N_1/n$ the monofact rate. \emph{Maximum likelihood} sets $q(x) = c(x)/n$. \emph{Good--Turing} sets $q(x) = (1-m)\,c(x)/n$ for $x \in S$ and spreads the remaining mass $m$ evenly over $U \setminus S$. A model's \emph{breadth} is $b = q(U \setminus S)$, the probability it puts on facts outside its training data: 0 for maximum likelihood, $m$ for Good--Turing. We use three implementations. The \emph{simulator} applies the two rules exactly to probability tables. The \emph{bigram model} is a count model over the two content words, smoothed to have breadth. The \emph{transformer} (GPT) is a 2-layer, 236k-parameter word-level model trained from scratch every generation, either for 100 epochs (\emph{trained to fit}: it memorizes its data) or for 20 (\emph{early-stopped}), and sampled at temperature $T = 1$ or $1.5$. We read its distribution over all 50,000 facts exactly from its logits (Appendix~\ref{app:gpt}).
+
+\textbf{Runs and metrics.} Unless stated otherwise, $n = 2{,}000$ and $\lambda = 0$. The simulator runs 30 generations with 5 seeds, in the main world and in a second world for sweeps ($|L^*| = 2{,}000$, $|H| = 20{,}000$, $\rho = 0.1$, $n \in \{200, \dots, 3200\}$, $\lambda \in \{0, \dots, 0.9\}$). The bigram model runs 30 generations with 10 seeds; the transformer 12 generations with 5 seeds for the three base settings and 3 for each variant. Besides $h$, we report \emph{coverage}, the share of true facts that appear in the training sample, and \emph{accuracy}, the probability that the model's most likely capital for a country drawn from $p$ is the true one.
+
+\section{Theory: Breadth Becomes Hallucination}
+\label{sec:theory}
+For a sample $D$ of $n$ facts, let $\varphi$ be the fraction of the $n$ draws that are false and $f = |H \setminus S|/|U \setminus S|$ the share of unseen facts that are false. All proofs are in Appendix~\ref{app:proofs}.
+
+\begin{lemma}[Inherited plus new]
+\label{lem:decomp}
+For the Good--Turing model $q$ fit to any sample $D$,
+\begin{equation}
+\label{eq:decomp}
+h(q) = \underbrace{(1-m)\,\varphi}_{\text{inherited}} + \underbrace{m f}_{\text{new}},
+\qquad\text{and}\qquad
+f \ge f^* := \frac{1-\varepsilon}{1-\varepsilon+\rho}, \quad \varepsilon = \frac{n}{|H|}.
+\end{equation}
+\end{lemma}
+
+The inherited term copies the data's false facts; the new term is breadth spent on unseen facts, which are almost all false ($f^* \approx 0.98$ in the main world). Applying the lemma to the next generation gives:
+
+\begin{theorem}[One-step bound]
+\label{thm:onestep}
+Let $h_t = h(q_t)$ and $\mu = \E[m_{t+1} \mid D_t]$. For $n \ge 4$,
+\[
+\E[h_{t+1} \mid D_t] \;\ge\; (1-\lambda)(1-\mu)\, h_t + f^* \mu - \frac{3}{2n}.
+\]
+\end{theorem}
+
+The first term is inherited hallucination, diluted by fresh data and by the mass $\mu$ that moves to unseen facts; the second is new hallucination; $3/(2n)$ bounds the correlation between $m$ and $\varphi$ in one sample. Without fresh data, breadth also grows on its own:
+
+\begin{proposition}[Breadth feeds itself]
+\label{prop:growth}
+If $\lambda = 0$, then $\mu \ge m_t\, G(m_t)$ with $G(m) = 1 - \delta + (1-m)e^{-(1-m)}$ and $\delta = \varepsilon/(1-\varepsilon)$. Hence, if $h_t \le f^*$,
+$\E[h_{t+1} \mid D_t] \ge h_t + m_t G(m_t)\,(f^* - h_t) - \frac{3}{2n}$.
+\end{proposition}
+
+For small $m_t$ and $\varepsilon$, $G \approx 1 + e^{-1} \approx 1.37$: a draw from the huge unseen set is almost always a new singleton, and a current singleton is drawn exactly once again with probability about $e^{-1}$. So hallucination rises in expectation until it nears $f^*$; once almost every draw is a singleton, $h$ approaches $|H|/|U| = 1/(1+\rho)$, the rate of a uniform guess (Remark~\ref{rem:fixed}). With fresh data, a rise is guaranteed only below a threshold $h^\dagger < f^*$ (Appendix~\ref{app:fresh}).
+
+The next result holds for any learner, assuming (W) that which facts are true is random: truth labels are exchangeable given the sample (Appendix~\ref{app:kv}).
+
+\begin{proposition}[Price of breadth]
+\label{prop:kv}
+Let $g$ be any model that is a function of its sample $D$, with breadth $b = g(U \setminus S)$. Under (W), the expected new hallucination $g(H \setminus S)$ given the sample and the labels of its facts equals $f\, b$. Moreover,
+\[
+\E[g(H \setminus S)] \;\ge\; f^* \Big( (1-\kappa)\big(\E[m] - \tfrac{1}{n}\big) - \E[\mathrm{Mis}] \Big), \qquad \kappa = \frac{n}{|U|-n},
+\]
+where $\mathrm{Mis}$ is the miscalibration of $g$ with respect to the source of $D$ (0 if calibrated).
+\end{proposition}
+
+This is the Kalai--Vempala bound with false training facts allowed. Since $m$ now counts false singletons, one generation's hallucinations raise the next generation's guaranteed hallucination, and the missing mass is measured against the previous generation, not the real source. Conversely, a model with no new hallucination has no breadth, and then it is miscalibrated by at least about the monofact rate: what its sample missed is forgotten. No learner avoids both.
+
+\section{Results}
+\label{sec:results}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{fig_main.pdf}
+\caption{\textbf{Breadth decides the direction.} (a)~Simulator, Good--Turing, main world: hallucination split as in~(\ref{eq:decomp}); the inherited part rises and then gives way to new hallucination as $m \to 1$. (b)~Hallucination over generations, main world, $\lambda = 0$; dashed lines are the simulator, solid lines the transformer; bands are $\pm 1$ s.d.\ over seeds; dotted line is $1/(1+\rho) = 0.98$. (c)~Theorem~\ref{thm:onestep}'s bound (with $\mu$ replaced by its computable lower bound) against the simulated next $h$, second world; each dot averages 5 seeds; dashed line is $y = x$.}
+\label{fig:main}
+\end{figure}
+
+\textbf{Breadth decides the direction.} In the simulator, Good--Turing's hallucination rises from 0.13 to $1/(1+\rho) = 0.98$ within 6 generations (Figure~\ref{fig:main}b). Inherited hallucination grows to 0.29 by generation 3, and then new hallucination takes over as $m$ approaches 1 (Figure~\ref{fig:main}a). Maximum likelihood never hallucinates, but its coverage falls from 0.51 to 0.14 by generation 11, because resampling loses rare facts for good. The bigram model shows the same split (Appendix~\ref{app:bigram}). A transformer trained to fit memorizes its data: it puts 0.002 probability on unseen facts although the sample missed 0.14 (Figure~\ref{fig:gptbreadth}). So it behaves like maximum likelihood: hallucination stays low (0.005 to 0.053 by generation 11) while coverage falls from 0.50 to 0.14 and accuracy from 0.87 to 0.64. Restoring breadth restores compounding: at $T = 1.5$ hallucination goes from 0.08 to 0.66 by generation 5 and 0.92 by generation 11 (accuracy 0.08), and early stopping takes it from 0.36 to 0.75. The transformer is slower than the simulator because its breadth is partial (0.04 on unseen facts at $T = 1.5$, against 0.14 missed).
+
+\textbf{The theory predicts the simulator.} Theorem~\ref{thm:onestep} bounds an expectation; we compare it with single simulated steps. The next $h$ is above the bound in 4,619 of 4,623 steps where it applies, and the four misses are within 0.6 standard deviations of sampling noise (Figure~\ref{fig:main}c). The bound is tight at $\lambda = 0$ and loose for large $\lambda$, because it ignores true singletons from fresh data.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{fig_fixes.pdf}
+\caption{(a)~Hallucination against coverage at generation 11 for each intervention, main world. Filled: transformer at $T = 1.5$; hollow: simulator with Good--Turing; dotted: coverage at generation 0. Lower right is worse on both axes; no fix reaches the upper left. (b)~Share of the false mass in the training data at generation 11 that sits on false facts seen at least twice.}
+\label{fig:fixes}
+\end{figure}
+
+\textbf{The transformer concentrates its falsehoods.} Good--Turing spreads new hallucination evenly over 49,000 false facts, so its false facts stay singletons: at generation 11 only 4\% of the false mass in its training data is on false facts seen twice or more. In the transformer this share is 39\% to 78\% (Figure~\ref{fig:fixes}b), and 83\% ($T = 1.5$) and 91\% (early-stopped) of its 100 most likely facts are false. The network gives the same wrong answer repeatedly, so collapse and hallucination coexist: the model collapses onto false facts. This breaks the even spreading our theory assumes, and is likely a second reason the transformer is slower: repeated false facts are not singletons, so they do not raise $m$.
+
+\textbf{Every fix trades hallucination for knowledge.}
+\label{sec:fixes}
+Figure~\ref{fig:fixes}a compares interventions at generation 11. \emph{Fresh data} keeps coverage but not truth: with 30\% fresh data the transformer levels off at $h = 0.46$, and in the simulator $h$ stays above 0.1 even at $\lambda = 0.9$ (Figure~\ref{fig:fresh}a). \emph{Dropping singletons} and a \emph{fact-checker} that removes half the false sentences cut hallucination (to 0.12 and 0.38) but keep fewer true facts (30\% and 28\%, against 43\% with fresh data). Dropping singletons removes breadth itself: in the simulator it gives $h = 0$ exactly but keeps 9\% of true facts, as Proposition~\ref{prop:kv} predicts. With either filter, the early-stopped transformer reaches $h = 0.04$, but it then effectively states about 18 facts (against 1,374 unfiltered) and knows the capital of 4.6\% of countries: it says less; it does not know more. \emph{Keeping old data} comes closest to both goals ($h = 0.34$, accuracy 0.86), but only because training compute grows with the data, about 12-fold by generation 11. With the same number of gradient steps as replacement, accuracy is still protected (0.85) but $h$ reaches 0.75 (Figure~\ref{fig:fresh}b). With growing compute, the increase in $h$ at generation $t$ shrinks like $c/(t+1)$ with $c \approx 0.12$, since the newest batch is one of $t+1$ in the pool, so hallucination grows only logarithmically. Writing each fact in three phrasings speeds compounding (Table~\ref{tab:gpt}).
+
+\section{Discussion}
+When true facts are rare, a model with breadth turns it into hallucination and training on its own output compounds it, while a model without breadth forgets true facts instead. Our bound proves the first half for one generation, Proposition~\ref{prop:kv} proves for any learner that avoiding new hallucination costs breadth, and all three implementations show both over many generations. The transformer adds what the idealized learner lacks: it repeats its false facts.
+
+\textbf{Limitations.} The bound is a one-generation lower bound; we have no upper bound over many generations, and it applies to Good--Turing, not to a trained network. Proposition~\ref{prop:kv} assumes truth is random given the sample, whereas in real text the content of a claim carries signal about its truth. Our world has one relation with one true answer per country, our transformer is tiny and retrained from scratch, and we sample at fixed temperature, while deployed models often truncate sampling (e.g.\ top-$p$), which removes breadth. We also know the truth exactly, which real data does not allow.
+
+\textbf{Next steps.} (1)~An upper bound on long-run hallucination, and an explanation of the logarithmic growth under accumulation. (2)~Facts asked in a prompt, which is how models are used. (3)~Larger, warm-started models with top-$p$ sampling, and practical filters such as perplexity filtering, which may act like dropping singletons.
+
+\section*{AI Use Statement}
+We used Claude (Anthropic), through Claude Code. For the transformer and bigram experiments, it helped write and debug the training, sampling, metric, and plotting code; we chose the experiments, checked the exact readout of the model's distribution against sampled text, and checked the reported numbers against the saved results. It helped lay out the poster and revise this report for clarity and length, drew the report's figures from our saved results, and helped write the appendix proofs out in full from our theory notes, which were then checked step by step. It was most useful for writing experiment code quickly and for tightening the writing. It was least reliable at stating results precisely, so every claim in the report was checked against the data or the proofs.
+
+\section*{What We Learned}
+Proposal feedback that breadth must be measured against the previous generation, not the real source, changed our theory: the Good--Turing reserve estimates the previous model's missing mass, which is why falsehood can feed itself. We learned that a clean theoretical model and a real network can agree on the shape of a result and still differ in an important way: our transformer repeats its mistakes, which the theory does not capture. We also learned to look for confounds in our own positive results: keeping old data looked like a fix until we held compute fixed. We would like help turning this into a workshop paper, especially with an upper bound on long-run hallucination and with choosing the most convincing experiment on a larger model.
+
+\bibliography{report}
+\bibliographystyle{iclr2027_conference}
+
+\clearpage
+\appendix
+
+\section{Proofs}
+\label{app:proofs}
+Throughout, expectations at generation $t+1$ are conditional on $D_t$, the draws of $D_{t+1}$ are independent from $r_t = (1-\lambda) q_t + \lambda p$, and $p(H) = 0$. We assume $|H| > n$. Write $r_i = r_t(i)$, $R_H = r_t(H)$, and $a_i = n r_i (1-r_i)^{n-1}$, the probability that fact $i$ appears exactly once, so $\E[N_1] = \sum_{i \in U} a_i$.
+
+\begin{proof}[Proof of Lemma~\ref{lem:decomp}]
+A seen false fact $x$ has $q(x) = (1-m)c(x)/n$, and the counts of false facts sum to $n\varphi$, so seen false facts carry $(1-m)\varphi$. Each of the $|H \setminus S|$ unseen false facts has $q(x) = m/|U \setminus S|$, so they carry $mf$. For the bound, let $a = |H \setminus S|$ and $b = |L^* \setminus S|$, so $f = a/(a+b)$. At most $n$ false facts are seen, so $a \ge |H| - n > 0$, and $b \le |L^*| = \rho|H|$. Since $a/(a+b)$ increases in $a$ and decreases in $b$, $f \ge (|H|-n)/(|H|-n+\rho|H|) = f^*$.
+\end{proof}
+
+\begin{lemma}
+\label{lem:phi}
+$\E[\varphi_{t+1}] = R_H = (1-\lambda) h_t$.
+\end{lemma}
+\begin{proof}
+Each draw is false with probability $r_t(H) = (1-\lambda) q_t(H) + \lambda p(H) = (1-\lambda) h_t$.
+\end{proof}
+
+\begin{lemma}[Covariance]
+\label{lem:cov}
+For $n \ge 4$, $\E[m_{t+1}\varphi_{t+1}] \le \E[m_{t+1}]\,\E[\varphi_{t+1}] + \frac{3}{2n}$.
+\end{lemma}
+\begin{proof}
+Let $C_H = n\varphi_{t+1}$ be the number of false draws, so $m\varphi = N_1 C_H/n^2$, and $\E[N_1 C_H] = \sum_{i \in U}\sum_{j \in H} \E[\1[c_i = 1]\, c_j]$. If $j = i$ the term is $a_i$. If $j \ne i$, given $c_i = 1$ the other $n-1$ draws are independent from $r_t$ conditioned to avoid $i$, so $\E[c_j \mid c_i = 1] = (n-1) r_j/(1-r_i)$. Summing over $j$ and subtracting $\E[N_1]\E[C_H] = nR_H \sum_i a_i$,
+\[
+\mathrm{Cov}(N_1, C_H) = \underbrace{\sum_{i \in H} a_i \Big(1 - \frac{(n-1) r_i}{1-r_i}\Big)}_{A} + \underbrace{R_H \sum_{i \in U} a_i\, \frac{n r_i - 1}{1 - r_i}}_{B}.
+\]
+The bracket in $A$ is at most 1, so $A \le \E[N_1] \le n$. With $u_i = n r_i$, each term of $B$ is $R_H\, u_i (u_i - 1)(1 - u_i/n)^{n-2}$. We claim $(u-1)(1-u/n)^{n-2} \le \frac12$. For $u \le 1$ the left side is at most 0. For $u > 1$, $(1-u/n)^{n-2} \le e^{-cu}$ with $c = (n-2)/n \ge \frac12$, and $(u-1)e^{-cu}$ is maximized at $u = 1 + 1/c$ with value $c^{-1}e^{-(1+c)} \le 2e^{-3/2} < \frac12$. Hence $B \le R_H \sum_i u_i/2 \le n/2$, so $\mathrm{Cov}(N_1, C_H) \le 3n/2$; divide by $n^2$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:onestep}]
+By Lemma~\ref{lem:decomp} applied to $D_{t+1}$, $h_{t+1} = (1-m_{t+1})\varphi_{t+1} + m_{t+1} f_{t+1}$. By Lemmas~\ref{lem:phi} and~\ref{lem:cov}, $\E[(1-m_{t+1})\varphi_{t+1}] \ge (1-\lambda)h_t - \mu(1-\lambda)h_t - \frac{3}{2n}$. Since $f_{t+1} \ge f^*$ for every sample, $\E[m_{t+1} f_{t+1}] \ge f^*\mu$. Add the two.
+\end{proof}
+
+\begin{proof}[Proof of Proposition~\ref{prop:growth}]
+With $\lambda = 0$, $r_t = q_t$ and $\E[N_1] = \sum_i n r_i (1-r_i)^{n-1}$; we keep two groups of facts. \emph{Unseen facts} $j \notin S_t$ have $r_j = m_t/|U \setminus S_t| \le 1/(|H|-n)$, so $(n-1) r_j \le \delta$ and, by Bernoulli's inequality, $(1-r_j)^{n-1} \ge 1-\delta$; together they contribute at least $(1-\delta) n m_t$. \emph{Current singletons}: there are $n m_t$ of them, each with $r_i = x/n$ where $x = 1-m_t \le 1$, and each contributes $x(1 - x/n)^{n-1} \ge x e^{-x}$, because $(n-1)\ln(1-x/n) \ge -(n-1)x/(n-x) \ge -x$. Dividing by $n$ gives $\mu \ge m_t G(m_t)$. For the second claim, at $\lambda = 0$ Theorem~\ref{thm:onestep} reads $h_t + \mu(f^* - h_t) - \frac{3}{2n}$, which is nondecreasing in $\mu$ when $h_t \le f^*$.
+\end{proof}
+
+\subsection{Fresh data}
+\label{app:fresh}
+For $\lambda > 0$, restricting the same count to false facts (whose probability under $r_t$ is exactly $(1-\lambda) q_t$) gives a computable lower bound on the expected false-singleton rate, and hence on $\mu$:
+$B_t = (1-\delta)(1-\lambda)\, m_t f_t + y e^{-y} m^H_t$, where $y = (1-\lambda)(1-m_t)$ and $m^H_t$ is the share of draws that are false singletons. (At $\lambda = 0$ we use $B_t = m_t G(m_t)$.) When $f^* \ge (1-\lambda)h_t$, the right side of Theorem~\ref{thm:onestep} is nondecreasing in $\mu$, so $\E[h_{t+1}] \ge L_t := (1-\lambda)(1-B_t)h_t + f^* B_t - \frac{3}{2n}$; this $L_t$ is the bound plotted in Figure~\ref{fig:main}c, over the steps where $f^* \ge (1-\lambda)h_t$. Then $L_t > h_t$ exactly when $h_t < h^\dagger_t - \frac{3/(2n)}{\lambda + (1-\lambda)B_t}$, with $h^\dagger_t = B_t f^*/(\lambda + (1-\lambda) B_t)$. This threshold equals $f^*$ at $\lambda = 0$ and lies below $f^*$ for $\lambda > 0$. Above it the bound guarantees neither a rise nor a fall.
+
+\begin{remark}[All-false limit]
+\label{rem:fixed}
+Suppose every draw is distinct ($m = 1$) and the model is uniform on the unseen facts. Then $h_{t+1} = |H \setminus S_{t+1}|/(|U| - n)$, and with $n h_t$ false draws in expectation, a fixed point satisfies $h(|U| - n) = |H| - nh$, so $h = |H|/|U| = 1/(1+\rho)$: the output is as false as a uniform guess over $U$. In the real loop $m = 1 - O(\varepsilon)$, because draws occasionally collide.
+\end{remark}
+
+\subsection{Proof of Proposition~\ref{prop:kv}}
+\label{app:kv}
+\textbf{Assumption (W).} The joint law of $(L^*, r, D)$, where $r$ is the source of the sample, is invariant under permutations of $U$, and $g$ is a function of $D$ only. Let $\mathcal{G}$ denote the sample together with the truth labels of its facts. Miscalibration is measured as in \citet{kalai2024calibrated}: for a partition $\Pi$ of $U$ that is a function of $D$ (for example, the level sets of $g$), let $r_\Pi$ average $r$ within each cell $C$, and let $\mathrm{Mis} = \|r_\Pi - g\|_{\mathrm{TV}}$. Let $M = r(U \setminus S)$ be the missing mass and $\bar M = \E[M \mid \mathcal{G}]$; note that $r$ here is the previous generation's distribution, not $p$.
+
+\emph{Exchangeability.} A permutation of $U$ that fixes every fact in $S$ leaves $\mathcal{G}$ unchanged, so given $\mathcal{G}$ the law is invariant under permutations of $U \setminus S$. Hence every unseen fact is false with the same probability, which must be $|H \setminus S|/|U \setminus S| = f$, and has the same expected mass $\bar M/|U \setminus S|$.
+
+\emph{Exact part.} Given $\mathcal{G}$, $g$ is fixed, so $\E[g(H \setminus S) \mid \mathcal{G}] = \sum_{y \notin S} g(y)\, \Pr[y \in H \mid \mathcal{G}] = f\, b$.
+
+\emph{Coarsening.} For any set $A$, $(r(A) - r_\Pi(A))_+ \le \sum_{y' \notin A} r(A \cap C(y'))/|C(y')|$. Indeed, for one cell $C$ with $k_A = |A \cap C|$ and $k_{\mathrm{out}} = |C \setminus A|$, $r(A \cap C) - \frac{k_A}{|C|} r(C) = \frac{k_{\mathrm{out}}}{|C|} r(A \cap C) - \frac{k_A}{|C|} r(C \setminus A) \le \frac{k_{\mathrm{out}}}{|C|} r(A \cap C)$; sum over cells and use $(\sum x)_+ \le \sum x_+$.
+
+\emph{Unseen mass.} For $A = U \setminus S$, the outside facts are the at most $n$ seen ones, and by exchangeability $\E[r(A \cap C)/|C| \mid \mathcal{G}] \le \bar M/|U \setminus S|$. So $\E[(r(A) - r_\Pi(A))_+ \mid \mathcal{G}] \le n\bar M/(|U| - n) = \kappa \bar M$. Since $b \ge r_\Pi(A) - \mathrm{Mis} \ge r(A) - (r(A) - r_\Pi(A))_+ - \mathrm{Mis}$, taking $\E[\cdot \mid \mathcal{G}]$ gives $b \ge (1-\kappa)\bar M - \E[\mathrm{Mis} \mid \mathcal{G}]$. With $f \ge f^*$ and $b \ge 0$, $f b \ge f^*\big((1-\kappa)\bar M - \E[\mathrm{Mis} \mid \mathcal{G}]\big)$; take expectations.
+
+\emph{Monofact form.} $\E[N_1/n] - \E[M] = \sum_y r(y)^2 (1-r(y))^{n-1} \le \max_x x(1-x)^{n-1} \le 1/n$, so $\E[M] \ge \E[m] - 1/n$. Substituting gives the bound. If $g$ has no new hallucination, then $b = 0$ in expectation, and the same steps give $\E[\mathrm{Mis}] \ge (1-\kappa)(\E[m] - 1/n)$. \hfill$\square$
+
+\emph{Scope of (W).} (W) treats facts as unstructured items. This matches Good--Turing and the simulator; for Good--Turing the unconditional bound also holds for a fixed truth set, because its hallucination is unchanged when facts are relabeled. A network that uses the structure of facts (here, one true capital per country) need not satisfy (W).
+
+\section{Simulator}
+\label{app:sim}
+\textbf{Monofact growth.} At $\lambda = 0$ in the second world, the realized $m_{t+1}$ is at least $m_t G(m_t)$ in 657 of 750 steps; 89 of the 93 misses occur once $m_t > 0.9$, where the bound is nearly tight and single samples fall below their expectation.
+
+\textbf{Fresh data and regimes.} Figure~\ref{fig:fresh}a shows hallucination after 30 generations across $\lambda$ and $n$; at $\lambda = 0.5$ it is 0.43 ($n = 3200$) to 0.69 ($n = 200$). Figure~\ref{fig:regimes} classifies how each loop ends. With keep-old-data, hallucination after 30 generations at $\lambda = 0$ is 0.15 to 0.44 (against 0.91 with replacement), and getting it below 0.1 needs $\lambda \ge 0.2$ at $n = 3200$ but $\lambda \ge 0.9$ at $n = 200$. If generation 0 contains 5\% false facts and the learner has no breadth and no fresh data, the loop collapses while keeping its false facts: false facts drift like any other fact, dying out in some runs and rising in others. Any fresh data ($\lambda \ge 0.1$) removes them.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{fig_fresh_accumulate.pdf}
+\caption{(a)~Simulator, second world, Good--Turing: hallucination after 30 generations against the fresh-data fraction; dotted line at $h = 0.1$. (b)~Transformer at $T = 1.5$, main world: replacing data, keeping old data with the same number of gradient steps as replacement, and keeping old data with a fixed number of passes over all of it (compute grows with the data).}
+\label{fig:fresh}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{fig_regimes.pdf}
+\caption{Simulator, second world, after 30 generations. Stable: $h < 0.1$ and at least half of the generation-0 coverage kept. Hallucinating: $h \ge 0.1$. Silent collapse: $h < 0.01$ and over half of the coverage lost. Collapse that keeps false facts: $0.01 \le h < 0.1$ and over half lost. Hatched cells: the 5 seeds disagree.}
+\label{fig:regimes}
+\end{figure}
+
+\clearpage
+\section{Bigram model}
+\label{app:bigram}
+The bigram model is a count model over the two content words (country, capital). Maximum likelihood has no breadth; the Good--Turing versions reserve the monofact rate for unseen pairs and spread it either uniformly or by a back-off to city frequencies. Because both words are smoothed, it overestimates the missing mass at generation 0 (0.25 against 0.13), so its breadth is approximate.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{bigram_dichotomy.png}
+\caption{Bigram model, $\lambda = 0$, 10 seeds. In the plot labels, $1-\rho \approx 0.98$ is the all-false limit.}
+\label{fig:dichotomy}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.7\linewidth]{bigram_recursion.png}
+\caption{Bigram model: measured hallucination (solid) against~(\ref{eq:decomp}) with $f = 1-\rho$ (dashed), at $\lambda = 0$ and $0.3$. The prediction gets the end point right and overshoots by up to about 0.1 midway.}
+\label{fig:recursion}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.7\linewidth]{bigram_interventions.png}
+\caption{Bigram model after 30 generations: hallucination against accuracy for each intervention and fresh-data fraction $\lambda$; squares are maximum likelihood. At $\lambda = 0$, dropping singletons and the fact-checker reach $h = 0.02$ and $0.03$, with accuracy 0.49 and 0.42 (maximum likelihood: 0.53). Adding fresh data to a filtered loop \emph{raises} hallucination (singleton dropping: 0.02 to 0.20 at $\lambda = 0.5$), because fresh singletons pass the filter and bring breadth back.}
+\label{fig:interv}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.8\linewidth]{bigram_breadth_local.png}
+\caption{Under Good--Turing, the monofact rate tracks the missing mass with respect to the previous generation (within 0.01 at every generation), not with respect to the real source $p$. Under maximum likelihood the monofact rate goes to 0 while the model loses 47\% of the real probability mass: it cannot see its own collapse.}
+\label{fig:local}
+\end{figure}
+
+\clearpage
+\section{Transformer}
+\label{app:gpt}
+\textbf{Model and training.} 2 layers, width 64, 4 heads, 236k parameters, word-level vocabulary, trained from scratch each generation with Adam (learning rate $2 \times 10^{-3}$, batch 128). The probability of every fact is read exactly from the logits at the sampling temperature. Over the first and last generation of every run (144 checks), this readout differs from the share of 2,000 actually sampled sentences by 0.0095 on average and 0.042 at most (on early-stopped models, 12\% of whose sentences are malformed).
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{gpt_breadth.png}
+\caption{One generation of the transformer. (a)~Training removes breadth: the probability on unseen facts falls far below the missing mass. (b)~Temperature restores it. (c)~Hallucination against the monofact rate (varied through the Zipf exponent); the dotted line is the Kalai--Vempala bound for a calibrated model. The model trained to fit sits below it, so by Proposition~\ref{prop:kv} it is miscalibrated.}
+\label{fig:gptbreadth}
+\end{figure}
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{lcccc}
+\toprule
+Setting (generation 11) & $h$ & accuracy & coverage & seeds \\
+\midrule
+Trained to fit, $T = 1$ & 0.053 & 0.64 & 0.14 & 5 \\
+Early-stopped, $T = 1$ & 0.75 & 0.30 & 0.03 & 5 \\
+Trained to fit, $T = 1.5$ & 0.92 & 0.08 & 0.09 & 5 \\
+\quad + 30\% fresh data & 0.46 & 0.80 & 0.43 & 3 \\
+\quad + drop singletons & 0.12 & 0.69 & 0.30 & 3 \\
+\quad + fact-checker (50\%) & 0.38 & 0.63 & 0.28 & 3 \\
+\quad + keep old data, growing compute & 0.34 & 0.86 & 0.49 & 3 \\
+\quad + keep old data, fixed compute & 0.75 & 0.85 & 0.52 & 3 \\
+\quad Zipf 0.7 / Zipf 1.3 & 0.91 / 0.94 & 0.08 / 0.10 & 0.10 / 0.07 & 3 \\
+\quad three phrasings & 0.97 & 0.03 & 0.04 & 3 \\
+Early-stopped, Zipf 0.7 / Zipf 1.3 & 0.95 / 0.43 & 0.04 / 0.65 & 0.03 / 0.03 & 3 \\
+Trained to fit, $T = 1$, three phrasings & 0.17 & 0.61 & 0.12 & 3 \\
+\bottomrule
+\end{tabular}
+\caption{Transformer at generation 11, mean over seeds (generation 0: coverage 0.50, accuracy 0.87 trained to fit and 0.73 early-stopped). With three phrasings, the reversed phrasing (``Kluboul is the capital of Gianunoul'') hallucinates most at generation 0 ($T = 1.5$: 0.33 against 0.13), and the gap disappears once the model's own text dominates.}
+\label{tab:gpt}
+\end{table}
+
+\end{document}
