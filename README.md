@@ -10,10 +10,12 @@ When generation t+1 is trained on samples from generation t, does hallucination 
 ## Layout
 
 ```
-theory/    W1 (Mohit): recursion derivation, lower bound, Wright-Fisher proposition
+report/    final report (LaTeX, ICLR template) and its figures; see report/README.md
+theory/    W1 (Mohit): the theory is written up in the report (Theory section and Proofs appendix)
 sim/       W2 (Michel): NumPy simulator, parameter sweeps, phase diagrams
 lm/        W3 (Madhav): templated factoid corpus, bigram and small-GPT retraining loops
            (results, figures and findings: lm/README.md)
+poster/    poster (poster.pdf) and the script that draws its figures
 shared/    single source of truth for the model definition and metrics
 ```
 
@@ -34,14 +36,15 @@ Poster figures: `sim/figures/poster_sim_*.png`. Results CSVs go to `results/` (n
 ## Status
 
 - [x] Model definition revised per proposal feedback (breadth w.r.t. q_t, mixed true/false sample, no singleton assumption)
-- [ ] W1 one-generation recursion for E[h_{t+1} | X_t]
+- [x] W1 theory: one-step lower bound on h_{t+1}, monofact growth, Kalai-Vempala extension to false training data (report, Theory section)
 - [x] W2 simulator: trajectories of (h_t, c_t, m_t) per rule
 - [x] W2 phase diagram over (λ, n), four regimes; interventions (drop singletons, fact-checker, accumulate); W3-matched runs; checks against W1 bounds
 - [x] W3 bigram loop
 - [x] W3 GPT loop (3 generations, midterm)
 - [x] W3 phase 2: 12-generation GPT loops, accumulate vs replace (with fixed-compute control), interventions (λ, drop singletons, fact-checker), Zipf and paraphrase variants. Poster figures: `lm/figures/poster_compounding.png`, `lm/figures/poster_fixes.png`; all runs in `lm/summary/gpt_v2_all.csv`
-- [ ] Related-work pass (see `shared/related_work.md`)
+- [x] Poster (`poster/poster.pdf`)
+- [x] Final report (`report/`)
 
 ## References
 
-See the proposal and `shared/related_work.md`.
+See the Related Work section and bibliography of the report (`report/report.bib`).
